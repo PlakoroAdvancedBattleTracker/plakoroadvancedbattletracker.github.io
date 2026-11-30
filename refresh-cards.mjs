@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 const sha256=b=>crypto.createHash('sha256').update(b).digest('hex');
 const gitSha=b=>crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');
 const json=x=>JSON.stringify(x);
+const MODERN_CACHE=path.join('.card-refresh-cache','modern-catalogue.json');
 async function request(url,kind='json'){
  for(let attempt=0;attempt<3;attempt++)try{
   const headers={'User-Agent':'PlakoroAdvancedBattleTracker/1.0'};
@@ -18,6 +19,30 @@ async function request(url,kind='json'){
 }
 async function pool(items,fn){for(let i=0;i<items.length;i+=6)await Promise.all(items.slice(i,i+6).map(fn));}
 function constant(source,name,value){const re=new RegExp('^const '+name+'=.*;$','m');if(!re.test(source))throw Error('Missing catalogue constant '+name);return source.replace(re,()=>`const ${name}=${json(value)};`);}
+export async function completeModern(source,previous,fetcher=request,cache=MODERN_CACHE){
+ let requestedRevision=null;
+ try{
+  const commit=await fetcher('https://api.github.com/repos/'+source.REPO+'/commits/main');
+  if(!/^[a-f0-9]{40}$/.test(commit.sha))throw Error('Invalid modern repository version');
+  requestedRevision=commit.sha;
+  const tree=await fetcher('https://api.github.com/repos/'+source.REPO+'/git/trees/'+commit.sha+'?recursive=1');tree.sha=commit.sha;
+  const texts={};await pool(source.textPaths(tree),async p=>{texts[p]=await fetcher(source.RAW+commit.sha+'/'+p,'text');});
+  return {catalog:source.parse(tree,texts),requestedRevision};
+ }catch(error){
+  // Upstream text and artwork may be uploaded in separate commits. Retain a
+  // validated complete release; retry the new revision on the next build.
+  const candidates=[async()=>JSON.parse(await fs.readFile(cache,'utf8')),()=>fetcher('https://plakoroadvancedbattletracker.github.io/published-modern.json'),async()=>previous];
+  const required=new Set([...previous.characters,...previous.moves].map(x=>x.code));
+  for(const get of candidates)try{
+   const catalog=await get();source.validate(catalog);
+   const codes=new Set([...catalog.characters,...catalog.moves].map(x=>x.code));
+   if([...required].some(code=>!codes.has(code)))continue;
+   console.warn('Modern card update deferred; keeping complete revision '+catalog.sha+': '+error.message);
+   return {catalog,requestedRevision,warning:error.message};
+  }catch{}
+  throw error;
+ }
+}
 export async function refresh(out,fetcher=request){
  const oldSource=await fs.readFile(path.join(out,'data.js'),'utf8');
  const scope=vm.createContext({});vm.runInContext(oldSource,scope);
@@ -25,13 +50,9 @@ export async function refresh(out,fetcher=request){
  const parsers=vm.createContext({window:{},module:{exports:{}}});
  vm.runInContext(await fs.readFile(path.join(out,'plakorodb-source.js'),'utf8'),parsers);
  const source=parsers.module.exports;
- const commit=await fetcher('https://api.github.com/repos/'+source.REPO+'/commits/main');
- if(!/^[a-f0-9]{40}$/.test(commit.sha))throw Error('Invalid modern repository version');
- const tree=await fetcher('https://api.github.com/repos/'+source.REPO+'/git/trees/'+commit.sha+'?recursive=1');tree.sha=commit.sha;
- const texts={};await pool(source.textPaths(tree),async p=>{texts[p]=await fetcher(source.RAW+commit.sha+'/'+p,'text');});
- const modern=source.parse(tree,texts);modern.syncedAt=Date.now();
- // Publication is all-or-nothing. Keep all already-included card identities.
  const previous=vm.runInContext('PLAKORO_BUNDLE',scope);
+ const update=await completeModern(source,previous,fetcher),modern=update.catalog;modern.syncedAt=Date.now();
+ // Publication is all-or-nothing. Keep all already-included card identities.
  const incoming=new Set([...modern.characters,...modern.moves].map(x=>x.code));
  for(const card of [...previous.characters,...previous.moves])if(!incoming.has(card.code))throw Error('Modern source is missing included card '+card.code);
  await pool(source.assets(modern),async a=>{
@@ -69,9 +90,10 @@ export async function refresh(out,fetcher=request){
  const compiledPath=path.join(out,'pokedices/app.js');
  await fs.writeFile(compiledPath,`window.PLAKORO_DICE_ASSETS={...(window.PLAKORO_DICE_ASSETS||{}),...${json(spriteFallbacks)}};\n`+await fs.readFile(compiledPath,'utf8'));
  await patchRuntime(out);
- const report={checkedAt:new Date().toISOString(),modernRevision:modern.sha,legacyRevision:legacy.revision,
+ const report={checkedAt:new Date().toISOString(),modernRevision:modern.sha,modernSourceRevision:update.requestedRevision,modernUpdatePending:update.warning||null,legacyRevision:legacy.revision,
   counts:{modernPokemon:modern.characters.length,modernMoves:modern.moves.length,legacyPokemon:converted.order.length,legacyMoves:Object.values(converted.movePools).flat().length}};
  await versionFiles(out,report);
+ await fs.mkdir(path.dirname(MODERN_CACHE),{recursive:true});await fs.writeFile(MODERN_CACHE,json(modern));
  console.log('Published catalogue prepared:',json(report));return report;
 }
 export async function patchRuntime(out){
