@@ -132,11 +132,13 @@ export async function versionFiles(out,report){
   await fs.writeFile(path.join(out,file),s);
  }
  const module='pokedices/app.js?v='+await hash('pokedices/app.js');
- let index=await fs.readFile(path.join(out,'index.html'),'utf8');
  const boot=`<script type="module">let module=${json(module)};try{const r=await fetch('site-release.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Release unavailable');const release=await r.json();if(!/^pokedices\\/app\\.js\\?v=[a-f0-9]{64}$/.test(release.module))throw Error('Invalid release');module=release.module}catch{}await import('./'+module);</script>`;
+ for(const entry of ['index.html','stream.html']){
+ let index=await fs.readFile(path.join(out,entry),'utf8');
  index=index.replace(/<script type="module" src="pokedices\/app\.js[^\"]*"><\/script>/,()=>boot);
  index=index.replace('href="pokedices/style.css"','href="pokedices/style.css?v='+await hash('pokedices/style.css')+'"');
- await fs.writeFile(path.join(out,'index.html'),index);
+ await fs.writeFile(path.join(out,entry),index);
+ }
  await fs.writeFile(path.join(out,'site-release.json'),json({...report,module}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)await refresh(path.resolve(process.argv[2]||'_site'));

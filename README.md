@@ -15,3 +15,18 @@ Latest imported Advanced version: 2026.11.23.4, including the Miracle Beam move-
 ## Credits
 
 UI components and styling adapted from PokéDices by Davigi: https://pokedices.online/ . Modern card text and artwork from Jollto / PlakoroDB (CC BY-NC 4.0): https://github.com/Jollto/PlakoroDB . Original Chronicle card data supplied by the project owner. Pokémon and associated artwork belong to their respective owners.
+# Stream Tracker
+
+Open `stream.html`, or choose **Stream Tracker** below the Advanced format menu.
+It retains the PokéDices presentation, formats, Legacy/Chronicle cards, evolution
+loadouts and shared-device handoffs. All dice are physical: select the matching
+Character Die effect or energy failure, then answer the Basic tracker's effect
+questions. League SWITCH also accepts a physical Character Die result.
+
+Stream battles, setups and the 30 saved loadout slots use their own local storage
+keys and cannot replace Advanced saves. Card updates and offline card caches are
+shared. Both entry points check the published release on opening.
+
+Run `python3 build-site.py`, `node check-stream-tracker.cjs` and
+`node check-evolution-access.cjs` to verify the build. These checks also run in
+the Pages publishing workflow.
