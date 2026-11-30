@@ -1,18 +1,20 @@
 /* Exercise the assembled tracker with no network or random dice available. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=__dirname+'/_site/',read=f=>fs.readFileSync(root+f,'utf8');
-function boot(stream=true,saved=new Map()){
+function boot(stream=true,saved=new Map(),animationOptions=null){
  const handlers=[],documentHandlers=[];
+ let clock=0,sequence=0;const timers=new Map(),frames=new Map(),nodes=new Map();
  const element=()=>({style:{},innerHTML:'',textContent:'',className:'',classList:{add(){}},setAttribute(){},contains(){return true},querySelector(){return null},querySelectorAll(){return []},insertAdjacentHTML(_,html){this.innerHTML+=html},appendChild(){},remove(){},addEventListener(type,fn,capture){if(type==='click')handlers.push({fn,capture})}});
  const stage=element(),announcement=element();
- const document={body:element(),documentElement:{},title:'',hidden:false,getElementById:id=>id==='stage'?stage:id==='announcement'?announcement:null,createElement:element,addEventListener(type,fn){if(type==='click')documentHandlers.push(fn)}};
+ const resultHost=element();resultHost.querySelector=selector=>{if(!nodes.has(selector))nodes.set(selector,element());return nodes.get(selector)};
+ const document={body:element(),documentElement:{},title:'',hidden:false,getElementById:id=>id==='stage'?stage:id==='announcement'?announcement:id==='battle-result'&&stage.innerHTML.includes('id="battle-result"')?resultHost:null,createElement:element,addEventListener(type,fn){if(type==='click')documentHandlers.push(fn)}};
  const PD={defaults:()=>Array.from({length:3},()=>[['grass'],['fire'],['water'],['lightning'],['grass','grass'],['fire','fire']]),pokemonOrder:()=>[],unmount(){}};
  const math=Object.create(Math);math.random=()=>{throw Error('Stream must not generate a roll')};
- const c=vm.createContext({console,Math:math,document,localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},parent:{PLAKORO_STREAM_TRACKER:stream,location:{pathname:stream?'/stream.html':'/index.html',hash:''},document,PlakoroDiceBridge:PD,addEventListener(){}},innerWidth:900,innerHeight:700,matchMedia:()=>({matches:false}),addEventListener(){},dispatchEvent(){},getComputedStyle:()=>({getPropertyValue:()=>0}),setTimeout:()=>0,setInterval:()=>0,clearTimeout(){},Event:class{},ChronicleSync:{maybeApply(){},start(){},status:'Ready'},PlakoroUpdates:{INTERVAL:1800000,create:()=>({asset(){},maybeApply(){},load:()=>({then(){}}),check(){}})}});
+ const c=vm.createContext({console,Math:math,document,performance:{now:()=>clock},localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},parent:{PLAKORO_STREAM_TRACKER:stream,location:{pathname:stream?'/stream.html':'/index.html',hash:''},document,PlakoroDiceBridge:PD,addEventListener(){}},innerWidth:900,innerHeight:700,matchMedia:query=>({matches:query.includes('prefers-reduced-motion')&&!!animationOptions?.reduced}),addEventListener(){},dispatchEvent(){},getComputedStyle:()=>({getPropertyValue:()=>0}),setTimeout:(fn,delay)=>{const id=++sequence;if(animationOptions)timers.set(id,{fn,at:clock+delay});return id},setInterval:()=>0,clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>{const id=++sequence;frames.set(id,fn);return id},cancelAnimationFrame:id=>frames.delete(id),Event:class{},ChronicleSync:{maybeApply(){},start(){},status:'Ready'},PlakoroUpdates:{INTERVAL:1800000,create:()=>({asset(){},maybeApply(){},load:()=>({then(){}}),check(){}})}});
  c.window=c;
  const run=s=>vm.runInContext(s,c),json=s=>JSON.parse(run('JSON.stringify('+s+')'));
  for(const [,file]of read('tracker.html').matchAll(/<script src="([^"?]+)(?:\?[^"\s]*)?"><\/script>/g)){
-  if(['card-cache.js','card-updates.js','chronicle-sync.js'].includes(file))continue;
+  if(['card-cache.js','card-updates.js','chronicle-sync.js'].includes(file)||file==='battle-animations.js'&&!animationOptions)continue;
   run(read(file));
  }
  function click(action,index,value){
@@ -22,8 +24,11 @@ function boot(stream=true,saved=new Map()){
  function battle(move='Tackle'){
   run(`chronicleMode=true;battleFormat='single';players=['Bulbasaur','Pikachu'].map(pokemon=>({pokemon,moves:movesForPokemon(pokemon).filter(m=>!m.action).slice(0,4),evolutionLoadouts:[]}));battle=newBattle();startControllerTurn('a');battle.handoff=null;mode='battle';battle.fighters[0].moves=[ALL_MOVES.find(m=>m.name===${JSON.stringify(move)})||{name:'Test',code:'TEST',image:'test.png',type:'normal',energy:[],baseDamage:10,effect:'',outcomes:[]}];battle.fighters[1].hp=battle.fighters[1].maxHp=1000;battle.targetIndex=1;`);
  }
- return {run,json,click,battle,saved,stage,PD};
+ function advance(ms){clock+=ms;const callbacks=[...frames.values()];frames.clear();callbacks.forEach(fn=>fn(clock));for(const [id,timer]of [...timers])if(timer.at<=clock){timers.delete(id);timer.fn()}}
+ return {run,json,click,battle,saved,stage,PD,advance,nodes};
 }
+module.exports={boot};
+if(require.main===module){
 const saved=new Map([['plakoro-advanced-battle-state-v1','{"untouched":true}'],['plakoro-advanced-loadout-slots-v1','{"untouched":true}']]);
 const b=boot(true,saved),{run,json,click}=b;
 assert.equal(run('window.PLAKORO_STREAM_TRACKER'),true);
@@ -67,3 +72,5 @@ let physicalHtml='',physicalPick=null;const host={set innerHTML(v){physicalHtml=
 assert.equal(saved.get('plakoro-advanced-battle-state-v1'),'{"untouched":true}');assert.equal(saved.get('plakoro-advanced-loadout-slots-v1'),'{"untouched":true}');
 const advanced=boot(false);assert.equal(advanced.run('BATTLE_KEY'),'plakoro-advanced-battle-state-v1');assert.match(advanced.run('renderHome()'),/href="stream.html" target="_top"/);assert.equal(advanced.run('chooseOutcome===window.PlakoroBasicChoices.chooseOutcome'),false);
 console.log('PASS: physical-only enforcement, Basic engine and every choice kind, counts, failure, repeat, restrictions, SWITCH, handoffs, undo, separate saves, and unchanged Advanced mode.');
+require('./check-battle-animations.cjs');
+}

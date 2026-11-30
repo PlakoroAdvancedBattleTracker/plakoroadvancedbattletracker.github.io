@@ -27,6 +27,12 @@ Stream battles, setups and the 30 saved loadout slots use their own local storag
 keys and cannot replace Advanced saves. Card updates and offline card caches are
 shared. Both entry points check the published release on opening.
 
+Both trackers present attack results before the next turn: the struck Pokémon
+blinks only when it takes damage, and HP bars slide and change color for damage
+and healing. Handoffs, repeat choices and KO screens wait for the presentation.
+Reduced-motion settings disable blinking and sliding. Results are saved before
+the animation, so reloading cannot apply an attack twice.
+
 Run `python3 build-site.py`, `node check-stream-tracker.cjs` and
 `node check-evolution-access.cjs` to verify the build. These checks also run in
 the Pages publishing workflow.

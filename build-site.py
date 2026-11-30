@@ -50,7 +50,7 @@ for relative in ['pokedices/bridge.js', 'pokedices/app.js']:
  source = source.replace(old, "load.options.map(name=>Y('option',{value:name,disabled:name===load.restrictedStarter,children:(window.PlakoroDiceBridge.pokemonLabel?.(name)||name)+(name===load.restrictedStarter?' · Requires Evolve':'')},name))")
  target.write_text(source)
 # A separate entry point keeps Stream battles/loadouts independent of Advanced.
-for name in ['stream-bootstrap.js', 'stream-basic.js', 'stream-tracker.js', 'stream-tracker.css']:
+for name in ['stream-bootstrap.js', 'stream-basic.js', 'stream-tracker.js', 'stream-tracker.css', 'battle-animations.js', 'battle-animations.css']:
  shutil.copy2(ROOT / name, OUT / name)
 for relative in ['tracker.html', 'pokedices/app.js']:
  target = OUT / relative
@@ -64,8 +64,8 @@ for relative in ['tracker.html', 'pokedices/app.js']:
  source = source.replace(marker, '<script src="stream-basic.js">' + closing + marker)
  marker = '</body></html>'
  assert source.count(marker) == 1, 'Tracker closing document changed'
- source = source.replace(marker, '<script src="stream-tracker.js">' + closing + marker)
- source = source.replace('</head>', '<link rel="stylesheet" href="stream-tracker.css"></head>')
+ source = source.replace(marker, '<script src="stream-tracker.js">' + closing + '<script src="battle-animations.js">' + closing + marker)
+ source = source.replace('</head>', '<link rel="stylesheet" href="stream-tracker.css"><link rel="stylesheet" href="battle-animations.css"></head>')
  target.write_text(source)
 for relative in ['domain.js', 'pokedices/tracker-ui.js', 'pokedices/tracker-menus.js', 'pokedices/tracker-formats.js', 'pokedices/tracker-library.js']:
  target = OUT / relative
