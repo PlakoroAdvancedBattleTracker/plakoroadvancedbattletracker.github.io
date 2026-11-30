@@ -20,6 +20,10 @@ jobs:
       - uses: actions/checkout@v6
       - name: Verify and build the complete tracker
         run: python3 build-site.py
+      - name: Check Stream Tracker and evolution access
+        run: |
+          node check-stream-tracker.cjs
+          node check-evolution-access.cjs
       - uses: actions/cache@v4
         with:
           path: .card-refresh-cache
