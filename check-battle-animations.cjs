@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
 const {boot}=require('./check-stream-tracker.cjs');
-for(const stream of [true,false]){
- const b=boot(stream,new Map(),{}),{run,click,advance}=b;
- b.battle();run(`battle.fighters[1].hp=battle.fighters[1].maxHp=100;battle.fighters[0].moves=[{name:'Strike',code:'ANIM',image:'anim.png',energy:[],type:'normal',baseDamage:90,effect:'',outcomes:[]}];`);
+for(const physical of [true,false]){
+ const b=boot(false,new Map(),{}),{run,click,advance}=b;
+ b.battle();run(`battle.fighters[0].diceOptional=${physical};battle.fighters[1].hp=battle.fighters[1].maxHp=100;battle.fighters[0].moves=[{name:'Strike',code:'ANIM',image:'anim.png',energy:[],type:'normal',baseDamage:90,effect:'',outcomes:[]}];`);
  click('attack',0);click('outcome',-1);
  assert.equal(run('battle.fighters[1].hp'),10,'damage committed once');assert(run('!!battlePresentation'));
  assert.match(b.stage.innerHTML,/Attack result/);assert(!b.stage.innerHTML.includes('· Ready'));
@@ -27,5 +27,5 @@ for(const stream of [true,false]){
  // The engine can save the resolved turn while the presentation is in flight.
  b.battle();click('attack',0);click('outcome',-1);const stored=JSON.parse(b.saved.get(run('BATTLE_KEY')));assert.equal(stored.fighters[1].hp,run('battle.fighters[1].hp'));assert.equal(stored.battlePresentation,undefined);
 }
-const reduced=boot(true,new Map(),{reduced:true});reduced.battle();reduced.click('attack',0);reduced.click('outcome',-1);assert.equal(reduced.run('battlePresentation.hit'),false);assert.equal(reduced.run('battlePresentation.progress'),1);reduced.advance(450);assert.equal(reduced.run('battlePresentation'),null);
-console.log('PASS: damage blinking only, sliding HP and threshold colors, healing, failed/blocked attacks, deferred handoff and KO, undo cancellation, saved results, reduced motion, and both tracker modes.');
+const reduced=boot(false,new Map(),{reduced:true});reduced.battle();reduced.click('attack',0);reduced.click('outcome',-1);assert.equal(reduced.run('battlePresentation.hit'),false);assert.equal(reduced.run('battlePresentation.progress'),1);reduced.advance(450);assert.equal(reduced.run('battlePresentation'),null);
+console.log('PASS: damage blinking only, sliding HP and threshold colors, healing, failed/blocked attacks, deferred handoff and KO, undo cancellation, saved results, reduced motion, and Advanced with physical or configured dice.');
