@@ -1,3 +1,5 @@
+import installEvokoro from './evokoro.cjs';
+import playableModern from './playable-modern.cjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -55,7 +57,7 @@ export async function completeModern(source,previous,fetcher=request,cache=MODER
   requestedRevision=commit.sha;
   const tree=await fetcher('https://api.github.com/repos/'+source.REPO+'/git/trees/'+commit.sha+'?recursive=1');tree.sha=commit.sha;includeIvysaurArt(tree);
   const texts={};await pool(source.textPaths(tree),async p=>{texts[p]=await fetcher(source.RAW+commit.sha+'/'+p,'text');});
-  return {catalog:source.parse(tree,texts),requestedRevision};
+  return {catalog:playableModern(source,tree,texts),requestedRevision};
  }catch(error){
   // Upstream text and artwork may be uploaded in separate commits. Retain a
   // validated complete release; retry the new revision on the next build.
@@ -117,6 +119,7 @@ export async function refresh(out,fetcher=request){
  }
  const compiledPath=path.join(out,'pokedices/app.js');
  await fs.writeFile(compiledPath,`window.PLAKORO_DICE_ASSETS={...(window.PLAKORO_DICE_ASSETS||{}),...${json(spriteFallbacks)}};\n`+await fs.readFile(compiledPath,'utf8'));
+ await installEvokoro(out);
  await patchRuntime(out);
  const report={checkedAt:new Date().toISOString(),modernRevision:modern.sha,modernSourceRevision:update.requestedRevision,modernUpdatePending:update.warning||null,legacyRevision:legacy.revision,
   counts:{modernPokemon:modern.characters.length,modernMoves:modern.moves.length,legacyPokemon:converted.order.length,legacyMoves:Object.values(converted.movePools).flat().length}};
