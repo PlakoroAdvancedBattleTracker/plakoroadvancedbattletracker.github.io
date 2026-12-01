@@ -7,7 +7,17 @@ const sha256=b=>crypto.createHash('sha256').update(b).digest('hex');
 const gitSha=b=>crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');
 const json=x=>JSON.stringify(x);
 const MODERN_CACHE=path.join('.card-refresh-cache','modern-catalogue.json');
+// Local Card Creator stand-in for the 2026 Ivysaur character card.
+const ivysaurArtPath='database/cards/characards/interim/ESC01-002_ivysaur.png';
+function includeIvysaurArt(listing){
+ if(!listing.truncated && Array.isArray(listing.tree) && !listing.tree.some(entry=>
+   entry.type==='blob' && /^database\/cards\/characards\/(?:[^/]+\/)*ESC01-002(?:_[^/]+)?\.png$/.test(entry.path))){
+  listing.tree.push({type:'blob',path:ivysaurArtPath,sha:'0810f8af9f877c70dcb812b4a310f267d673d311'});
+ }
+ return listing;
+}
 async function request(url,kind='json'){
+ if(kind==='bytes' && url.endsWith('/'+ivysaurArtPath))return fs.readFile(new URL('./ESC01-002_ivysaur.png',import.meta.url));
  for(let attempt=0;attempt<3;attempt++)try{
   const headers={'User-Agent':'PlakoroAdvancedBattleTracker/1.0'};
   if(url.startsWith('https://api.github.com/')&&process.env.GITHUB_TOKEN)headers.Authorization=`Bearer ${process.env.GITHUB_TOKEN}`;
@@ -25,7 +35,7 @@ export async function completeModern(source,previous,fetcher=request,cache=MODER
   const commit=await fetcher('https://api.github.com/repos/'+source.REPO+'/commits/main');
   if(!/^[a-f0-9]{40}$/.test(commit.sha))throw Error('Invalid modern repository version');
   requestedRevision=commit.sha;
-  const tree=await fetcher('https://api.github.com/repos/'+source.REPO+'/git/trees/'+commit.sha+'?recursive=1');tree.sha=commit.sha;
+  const tree=await fetcher('https://api.github.com/repos/'+source.REPO+'/git/trees/'+commit.sha+'?recursive=1');tree.sha=commit.sha;includeIvysaurArt(tree);
   const texts={};await pool(source.textPaths(tree),async p=>{texts[p]=await fetcher(source.RAW+commit.sha+'/'+p,'text');});
   return {catalog:source.parse(tree,texts),requestedRevision};
  }catch(error){
