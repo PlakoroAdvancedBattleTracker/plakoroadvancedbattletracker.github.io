@@ -28,7 +28,8 @@ assert source.count(formats_button) == 1, "Advanced toolbar changed"
 rules_link = '<a class="btn btn--sm" href="rules.html" target="_blank" rel="noopener">Rules</a>'
 toolbar.write_text(source.replace(formats_button, formats_button + ' ' + rules_link))
 # Keep the evolution access rule independent of card catalogue refreshes.
-shutil.copy2(ROOT / 'evolution-access.js', OUT / 'evolution-access.js')
+for name in ['domain.js','evolution-dice.js','evolution-access.js']:
+ shutil.copy2(ROOT / name, OUT / name)
 for relative in ['tracker.html', 'pokedices/app.js']:
  target = OUT / relative
  source = target.read_text()
