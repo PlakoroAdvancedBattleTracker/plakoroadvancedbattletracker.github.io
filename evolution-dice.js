@@ -13,6 +13,15 @@ function evolutionDiceThrough(loads,index){
  const stages=legacyNameKey(loads[0]?.pokemon)==='eevee'?[loads[index]]:loads.slice(1,index+1);
  return stages.filter(addsEvolutionEnekoro).map(evolutionDie);
 }
+function partnerEvolutionDice(f){
+ const result=[];
+ for(const member of battle.fighters){
+  if(member===f||member.controller!==f.controller||!member.loadoutIndex)continue;
+  const loads=legacyNameKey(member.loadouts[0]?.pokemon)==='eevee'?[member.loadouts[member.loadoutIndex]]:member.loadouts.slice(1,member.loadoutIndex+1);
+  for(const load of loads)if(loadoutEdition(load)==='2026')result.push(evolutionDie(load));
+ }
+ return result;
+}
 function activeEvolutionDice(f){return f?.loadouts?evolutionDiceThrough(f.loadouts,f.loadoutIndex):[]}
 const evolutionCleanPlayer=cleanPlayer;
 cleanPlayer=function(p){const value=evolutionCleanPlayer(p);value.evolutionLoadouts.forEach((l,i)=>{const record=p?.evolutionLoadouts?.[i]?.evolutionDie;if(validEvolutionDie(record))l.evolutionDie=clone(record)});return value};
@@ -21,9 +30,9 @@ freshFighter=function(p,...args){const f=evolutionFreshFighter(p,...args);f.load
 const evolutionTransition=applyChronicleTransition;
 applyChronicleTransition=function(f,...args){if(!evolutionTransition(f,...args))return false;if(f.loadoutIndex)f.baseEnergyDice=3+activeEvolutionDice(f).length;return true};
 const evolutionEnergyDice=energyDiceFor;
-energyDiceFor=function(f){if(f.loadoutIndex&&!(battle.borrowedMove&&f===battle.fighters[battle.turnIndex]))return Math.max(0,3+activeEvolutionDice(f).length+(f.energyMod||0));return evolutionEnergyDice(f)};
+energyDiceFor=function(f){if(f.loadoutIndex&&!(battle.borrowedMove&&f===battle.fighters[battle.turnIndex]))return Math.max(0,3+activeEvolutionDice(f).length+partnerEvolutionDice(f).length+(f.energyMod||0));return evolutionEnergyDice(f)+partnerEvolutionDice(f).length};
 const evolutionAttackDice=pdAttackDice;
-pdAttackDice=function(){const f=battle.fighters[battle.borrowedMove?battle.targetIndex:battle.turnIndex],base=evolutionAttackDice(),extra=activeEvolutionDice(f);return extra.length?[...base.slice(0,3),...extra.map(record=>record.dice)]:base};
+pdAttackDice=function(){const f=battle.fighters[battle.borrowedMove?battle.targetIndex:battle.turnIndex],base=evolutionAttackDice(),extra=[...activeEvolutionDice(f),...partnerEvolutionDice(battle.fighters[battle.turnIndex])];return extra.length?[...base.slice(0,3),...extra.map(record=>record.dice)]:base};
 const evolutionEnrich=enrichLoad;
 enrichLoad=function(load,slot,index){load=evolutionEnrich(load,slot,index);if(index>=0){const build=players[slot].evolutionLoadouts[index],record=evolutionDie(build);load.diceNote=record?'Add one Enekoro. Roll '+(3+evolutionDiceThrough([players[slot],...players[slot].evolutionLoadouts],index+1).length)+' Enekoro each turn.':'Uses the existing Enekoro. No additional die.';load.showDice=!!record;load.diceOffset=3;load.diceHeading='Additional Enekoro';if(record){load.dice=[record.dice];load.diceKinds=[record.kind];load.fixedLocked=[record.fixedLocked];load.custom=true}}return load};
 function evolutionSetupRecord(slot,index){return index>=0?evolutionDie(nativeLoadout(slot,index)):null}
