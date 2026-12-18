@@ -37,7 +37,8 @@ function movesForPokemon(name,isEvolutionLoadout=false){
 function hasTrigger(loadout){
  const move=(loadout?.moves||[]).map(hydrateMove).find(m=>m.action==='evolve');
  if(!move||(!chronicleMode&&move.chronicle))return null;
- if(!move.evokoroFaces)return move;
+ // Printed evolution targets name a species. In Chronicle, offer each
+ // available card edition of that species for Evolve and Evolution Chance.
  const names=chronicleMode?allChronicleNames():DATA.order;
  return {...move,targets:names.filter(name=>move.targets.some(target=>legacyNameKey(target)===legacyNameKey(name)))};
 }
